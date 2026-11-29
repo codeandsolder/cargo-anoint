@@ -48,7 +48,7 @@ tree-sitter-rust = "0.24"
 syn = { version = "3", default-features = false, features = ["full", "parsing"] }
 
 # Terminal output
-colored = "2"
+colored = "3"
 
 # XDG-compliant cache paths
 directories = "6.0"
