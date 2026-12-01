@@ -724,7 +724,7 @@ mod tests {
         // The old telemetry client used ureq, not wreq. No competing provider
         // when the application independently chose ureq too.
         wrapper.normal_dependencies = vec!["ureq".into()];
-        assert!(overlaps(&[wrapper.clone(), dep("ureq", None, true), wreq.clone()]).is_empty());
+        assert!(overlaps(&[wrapper.clone(), dep("ureq", None, true), wreq]).is_empty());
         let results = overlaps(&[wrapper.clone(), reqwest.clone()]);
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].current, "reqwest+ureq");
@@ -763,7 +763,7 @@ mod tests {
         let mut dev_only = second.clone();
         dev_only.deps[0].direct_kinds = vec![DependencyKind::Development];
         assert!(analyze_workspace(&[first.clone(), dev_only])?.is_empty());
-        let mut already_reported = first.clone();
+        let mut already_reported = first;
         already_reported.deps.push(dep("rustc-hash", None, true));
         assert_eq!(analyze_workspace(&[already_reported, second])?.len(), 1);
 
@@ -1028,12 +1028,12 @@ mod tests {
         old.version = cargo_metadata::semver::Version::new(0, 248, 0);
         let mut new = old.clone();
         new.version = cargo_metadata::semver::Version::new(0, 263, 0);
-        let mut wat = dep("wat", None, true);
-        wat.version = cargo_metadata::semver::Version::new(1, 263, 0);
+        let mut text_format = dep("wat", None, true);
+        text_format.version = cargo_metadata::semver::Version::new(1, 263, 0);
         let mut wast = dep("wast", None, false);
         wast.version = cargo_metadata::semver::Version::new(263, 0, 0);
-        assert!(analyze(&[new.clone(), wat.clone(), wast.clone()], None).is_empty());
-        let findings = analyze(&[old, new, wat, wast], None);
+        assert!(analyze(&[new.clone(), text_format.clone(), wast.clone()], None).is_empty());
+        let findings = analyze(&[old, new, text_format, wast], None);
         assert_eq!(findings.len(), 2);
         assert!(
             findings

@@ -357,7 +357,7 @@ mod tests {
 
     /// Live network test — run with `cargo test -- --ignored`
     #[tokio::test]
-    #[ignore]
+    #[ignore = "requires live crates.io access"]
     async fn test_live_fetch_serde() {
         let mut client = IntelClient::new(None).await.expect("client should init");
         let intel = client

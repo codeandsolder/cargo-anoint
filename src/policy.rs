@@ -302,8 +302,8 @@ suppress = true
         let suggestions: Vec<_> = (0..5)
             .map(|i| crate::suggestions::Suggestion {
                 kind: crate::suggestions::SuggestionKind::ModernAlternative,
-                current: format!("dep_{}", i),
-                recommended: format!("new_dep_{}", i),
+                current: format!("dep_{i}"),
+                recommended: format!("new_dep_{i}"),
                 reason: "test".into(),
                 condition: None,
                 source: "test".into(),

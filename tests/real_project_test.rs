@@ -18,7 +18,7 @@ fn run_bless(project_dir: &std::path::Path, args: &[&str]) -> String {
     let bin = bless_bin();
 
     if !bin.exists() {
-        eprintln!("cargo-anoint binary not found at {:?}", bin);
+        eprintln!("cargo-anoint binary not found at {bin:?}");
         return String::new();
     }
 
@@ -69,31 +69,24 @@ fn cargo_supports_edition_2024() -> bool {
 
 #[test]
 fn test_ripgrep_finds_log_suggestion() {
-    let project_dir = match ripgrep_dir() {
-        Some(d) => d,
-        None => {
-            eprintln!("Skipping: ripgrep not found");
-            return;
-        }
+    let Some(project_dir) = ripgrep_dir() else {
+        eprintln!("Skipping: ripgrep not found");
+        return;
     };
 
     let output = run_bless(&project_dir, &["--offline"]);
 
     assert!(
         output.contains("log") && output.contains("tracing"),
-        "Should suggest replacing log with tracing in ripgrep.\nOutput:\n{}",
-        output
+        "Should suggest replacing log with tracing in ripgrep.\nOutput:\n{output}"
     );
 }
 
 #[test]
 fn test_ripgrep_finds_serde_derive_suggestion() {
-    let project_dir = match ripgrep_dir() {
-        Some(d) => d,
-        None => {
-            eprintln!("Skipping: ripgrep not found");
-            return;
-        }
+    let Some(project_dir) = ripgrep_dir() else {
+        eprintln!("Skipping: ripgrep not found");
+        return;
     };
 
     // serde_derive is a dev-dep in ripgrep — requires --all-targets to surface
@@ -101,19 +94,15 @@ fn test_ripgrep_finds_serde_derive_suggestion() {
 
     assert!(
         output.contains("serde_derive"),
-        "Should flag serde_derive as legacy split in ripgrep (dev-dep, requires --all-targets).\nOutput:\n{}",
-        output
+        "Should flag serde_derive as legacy split in ripgrep (dev-dep, requires --all-targets).\nOutput:\n{output}"
     );
 }
 
 #[test]
 fn test_ripgrep_shows_project_info() {
-    let project_dir = match ripgrep_dir() {
-        Some(d) => d,
-        None => {
-            eprintln!("Skipping: ripgrep not found");
-            return;
-        }
+    let Some(project_dir) = ripgrep_dir() else {
+        eprintln!("Skipping: ripgrep not found");
+        return;
     };
 
     let output = run_bless(&project_dir, &["--offline"]);
@@ -196,8 +185,7 @@ fn test_old_project_high_impact_count() {
     // Should report high-impact upgrades
     assert!(
         output.contains("high-impact") || output.contains("HIGH"),
-        "Should report high-impact suggestions.\nOutput:\n{}",
-        output
+        "Should report high-impact suggestions.\nOutput:\n{output}"
     );
 }
 
@@ -218,15 +206,13 @@ fn test_offline_mode_skips_network() {
 
     assert!(
         !output.contains("Fetching live intelligence"),
-        "--offline should skip network calls.\nOutput:\n{}",
-        output
+        "--offline should skip network calls.\nOutput:\n{output}"
     );
 
     // Should still find suggestions without network
     assert!(
         output.contains("lazy_static") || output.contains("structopt"),
-        "Should find suggestions in offline mode.\nOutput:\n{}",
-        output
+        "Should find suggestions in offline mode.\nOutput:\n{output}"
     );
 }
 
@@ -279,14 +265,11 @@ fn test_fail_on_high_exits_nonzero() {
 
     assert!(
         !output.status.success(),
-        "Should exit non-zero when high-impact suggestions found with --fail-on=high. stdout={}, stderr={}",
-        stdout,
-        stderr,
+        "Should exit non-zero when high-impact suggestions found with --fail-on=high. stdout={stdout}, stderr={stderr}",
     );
 
     assert!(
         stderr.contains("matched --fail-on"),
-        "Expected fail-on message in stderr, got {}",
-        stderr
+        "Expected fail-on message in stderr, got {stderr}"
     );
 }

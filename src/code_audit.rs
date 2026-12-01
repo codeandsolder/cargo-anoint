@@ -1013,12 +1013,12 @@ mod tests {
 
     #[test]
     fn detects_unwrap_and_sleep() {
-        let code = r#"
+        let code = r"
 fn main() {
     let value = thing().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(10));
 }
-"#;
+";
         let alerts = scan_code(code, "src/main.rs", &config()).unwrap();
         assert!(alerts.iter().any(|a| a.kind == BullshitKind::UnwrapAbuse));
         assert!(alerts.iter().any(|a| a.kind == BullshitKind::SleepAbuse));
@@ -1037,12 +1037,12 @@ fn main() {
 
     #[test]
     fn detects_fake_complexity() {
-        let code = r#"
+        let code = r"
 fn tangled(x: usize) -> usize {
     if x > 1 { if x > 2 { if x > 3 { if x > 4 { if x > 5 { return x; }}}}}
     match x { 0 => 1, 1 => 2, _ => 3 }
 }
-"#;
+";
         let alerts = scan_code(code, "src/lib.rs", &config()).unwrap();
         assert!(
             alerts
@@ -1071,7 +1071,7 @@ fn tangled(x: usize) -> usize {
 
     #[test]
     fn complexity_does_not_consume_bodyless_trait_methods_or_nested_functions() -> Result<()> {
-        let source = r#"trait T { fn f(&self); }
+        let source = r"trait T { fn f(&self); }
 pub const fn simple() {
     fn nested(x: u32) {
         if x > 1 {} if x > 2 {} if x > 3 {}
@@ -1082,7 +1082,7 @@ pub const fn other(x: u32) {
     if x > 1 {} if x > 2 {} if x > 3 {}
     if x > 4 {} if x > 5 {} if x > 6 {}
 }
-"#;
+";
         let findings = scan_code(source, "lib.rs", &config())?;
         let lines: Vec<_> = findings
             .iter()
@@ -1095,13 +1095,13 @@ pub const fn other(x: u32) {
 
     #[test]
     fn detects_discarded_statements_not_used_or_propagated_values() -> Result<()> {
-        let source = r#"fn f() {
+        let source = r"fn f() {
     let optional = call().ok();
     let _ = call()?;
     call()
         .ok();
     consume(call().ok());
-}"#;
+}";
         let findings = scan_code(source, "lib.rs", &config())?;
         let lines: Vec<_> = findings
             .iter()
@@ -1391,11 +1391,11 @@ mod inline {
         )?;
         fs::write(
             tmp.path().join("lib.rs"),
-            r#"// let x = 99999;
+            r"// let x = 99999;
 #[cfg(test)]
 fn test_only() { let x = 98765; }
 fn production() { let x = 87654; }
-"#,
+",
         )?;
         let audit = scan_project_with_options(
             Some(&manifest),
@@ -1417,7 +1417,7 @@ fn production() { let x = 87654; }
 
     #[test]
     fn parses_diff_changed_ranges() {
-        let diff = r#"diff --git a/src/main.rs b/src/main.rs
+        let diff = r"diff --git a/src/main.rs b/src/main.rs
 index 111..222 100644
 --- a/src/main.rs
 +++ b/src/main.rs
@@ -1425,7 +1425,7 @@ index 111..222 100644
 +fn main() {
 +    thing().unwrap();
 +}
-"#;
+";
         let changed: Vec<_> = diff.lines().filter_map(parse_hunk_new_range).collect();
         assert_eq!(changed, vec![(2, 4)]);
     }
