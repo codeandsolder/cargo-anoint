@@ -436,10 +436,7 @@ mod optional_edge_tests {
         Ok(())
     }
 
-    #[test]
-    fn inactive_optional_edges_do_not_enter_dependency_snapshots() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let base = temp.path();
+    fn write_optional_dependency_fixture(base: &Path) -> Result<()> {
         for name in [
             "explicit-provider",
             "strong-provider",
@@ -481,6 +478,14 @@ root-provider = { path = "../root-provider", optional = true }
 everything = ["parent/everything", "dep:root-provider"]
 "#,
         )?;
+        Ok(())
+    }
+
+    #[test]
+    fn inactive_optional_edges_do_not_enter_dependency_snapshots() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let base = temp.path();
+        write_optional_dependency_fixture(base)?;
         let mut command = MetadataCommand::new();
         command.manifest_path(base.join("root/Cargo.toml"));
         command.features(CargoOpt::AllFeatures);

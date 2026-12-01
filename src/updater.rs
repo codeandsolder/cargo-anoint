@@ -407,7 +407,7 @@ mod tests {
 
     /// Live network test — run with `cargo test -- --ignored`
     #[tokio::test]
-    #[ignore]
+    #[ignore = "requires the live blessed.rs upstream feed"]
     async fn test_live_update() {
         let rules = update_rules().await.expect("should fetch and convert");
         assert!(

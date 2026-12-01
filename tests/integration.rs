@@ -265,8 +265,7 @@ memmap = "0.7"
 
     assert!(
         output.status.success(),
-        "cargo-anoint should exit 0: {}",
-        stdout
+        "cargo-anoint should exit 0: {stdout}"
     );
     assert!(stdout.contains("lazy_static"), "should detect lazy_static");
     assert!(stdout.contains("structopt"), "should detect structopt");
@@ -328,7 +327,7 @@ serde_derive = { path = "crates/serde_derive" }
     let output = cmd.output().expect("run cargo-anoint");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert_eq!(
         fs::read_to_string(&manifest).expect("read manifest after scan"),
         original
@@ -389,7 +388,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(!stdout.contains("Bullshit detector code audit"));
     assert!(!stdout.contains("unwrap abuse"));
     assert!(!stdout.contains("sleep abuse"));
@@ -437,7 +436,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("Bullshit detector code audit"));
     assert!(stdout.contains("unwrap abuse"));
     assert!(stdout.contains("sleep abuse"));
@@ -483,7 +482,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("Bullshit detector code audit"));
     assert!(stdout.contains("unwrap abuse"));
     assert!(!stdout.contains("Direct dependencies"));
@@ -525,7 +524,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bless bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("Bullshit detector code audit"));
     assert!(stdout.contains("unwrap abuse"));
     assert!(!stdout.contains("Direct dependencies"));
@@ -594,19 +593,18 @@ resolver = "2"
         ("crates/bravo", ""),
     ] {
         let dir = tmp.path().join(rel);
+        let name = rel.trim_start_matches("crates/");
         fs::create_dir_all(dir.join("src")).expect("create pkg src");
         fs::write(
             dir.join("Cargo.toml"),
             format!(
                 r#"[package]
-name = "{}"
+name = "{name}"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
 {deps}"#,
-                rel.trim_start_matches("crates/"),
-                deps = deps,
             ),
         )
         .expect("write member Cargo.toml");
@@ -665,7 +663,7 @@ lazy_static = "1"
     let output = cmd.output().expect("run cargo-anoint json");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("\"cargo_anoint_version\""));
     assert!(stdout.contains("\"workspace_scan\""));
     assert!(stdout.contains("\"packages\""));
@@ -714,7 +712,7 @@ lazy_static = "1"
     let output = cmd.output().expect("run cargo-anoint json");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("\"cargo_anoint_version\""));
     assert!(stdout.contains("\"packages\""));
     assert!(stdout.contains("\"dependency_suggestions\""));
@@ -753,7 +751,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("Showing top 5"));
 
     let mut verbose = Command::new(assert_cmd::cargo::cargo_bin!("cargo-anoint"));
@@ -765,7 +763,7 @@ edition = "2021"
     let output = verbose.output().expect("run cargo-anoint bs --verbose");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(!stdout.contains("Showing top 5"));
 }
 
@@ -811,7 +809,7 @@ ignore_kinds = ["UnwrapAbuse"]
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("No bullshit detected"));
 }
 
@@ -888,7 +886,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs --diff");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(stdout.contains("unwrap abuse"));
 }
 
@@ -951,11 +949,10 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint --package alpha");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("lazy_static"),
-        "alpha's lazy_static should appear: {}",
-        stdout
+        "alpha's lazy_static should appear: {stdout}"
     );
 }
 
@@ -1049,13 +1046,11 @@ lazy_static = "1"
 
     assert!(
         output.status.success(),
-        "should exit 0 even when suggestions exist: {}",
-        stdout
+        "should exit 0 even when suggestions exist: {stdout}"
     );
     assert!(
         stdout.contains("already blessed"),
-        "policy should suppress the lazy_static suggestion: {}",
-        stdout
+        "policy should suppress the lazy_static suggestion: {stdout}"
     );
 }
 
@@ -1188,11 +1183,10 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs --hardcoded");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("192.168.1.100"),
-        "hardcoded IP should be detected: {}",
-        stdout
+        "hardcoded IP should be detected: {stdout}"
     );
 }
 
@@ -1232,7 +1226,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs --sarif");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
 
     let sarif: serde_json::Value =
         serde_json::from_str(&stdout).expect("--sarif output must be valid JSON");
@@ -1244,8 +1238,7 @@ edition = "2021"
     );
     assert!(
         sarif["runs"].is_array(),
-        "SARIF must have a 'runs' array: {}",
-        stdout
+        "SARIF must have a 'runs' array: {stdout}"
     );
     let driver_name = &sarif["runs"][0]["tool"]["driver"]["name"];
     assert_eq!(
@@ -1298,11 +1291,10 @@ edition = "2021"
         .expect("run cargo-anoint bs with min_confidence policy");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         !stdout.contains("UnwrapAbuse") && !stdout.contains("unwrap"),
-        "high threshold should suppress unwrap findings: {}",
-        stdout
+        "high threshold should suppress unwrap findings: {stdout}"
     );
 }
 
@@ -1351,8 +1343,7 @@ edition = "2021"
     );
     assert!(
         stderr.contains("exiting with non-zero status"),
-        "stderr should mention exit reason: {}",
-        stderr
+        "stderr should mention exit reason: {stderr}"
     );
 }
 
@@ -1386,11 +1377,7 @@ edition = "2021"
     let output = cmd.output().expect("run cargo anoint --init-ci");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(
-        output.status.success(),
-        "first run should exit 0: {}",
-        stdout
-    );
+    assert!(output.status.success(), "first run should exit 0: {stdout}");
 
     let workflow_path = tmp
         .path()
@@ -1431,8 +1418,7 @@ edition = "2021"
     let stderr2 = String::from_utf8_lossy(&output2.stderr);
     assert!(
         stderr2.contains("already exists"),
-        "error should mention file already exists: {}",
-        stderr2
+        "error should mention file already exists: {stderr2}"
     );
 }
 
@@ -1485,16 +1471,14 @@ fn test_explain_flag_shows_rule_details() {
         .expect("run cargo anoint --explain lazy_static");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("LazyLock"),
-        "should mention the replacement: {}",
-        stdout
+        "should mention the replacement: {stdout}"
     );
     assert!(
         stdout.contains("StdReplacement"),
-        "should show the kind: {}",
-        stdout
+        "should show the kind: {stdout}"
     );
 }
 
@@ -1565,11 +1549,10 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("redundant bool"),
-        "should flag redundant bool comparison: {}",
-        stdout
+        "should flag redundant bool comparison: {stdout}"
     );
 }
 
@@ -1606,11 +1589,10 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("string anti-pattern"),
-        "should flag .to_string().as_str() anti-pattern: {}",
-        stdout
+        "should flag .to_string().as_str() anti-pattern: {stdout}"
     );
 }
 
@@ -1622,16 +1604,14 @@ fn test_explain_openssl_rule() {
     let output = cmd.output().expect("run cargo anoint --explain openssl");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("btls-fast"),
-        "should mention btls-fast as replacement: {}",
-        stdout
+        "should mention btls-fast as replacement: {stdout}"
     );
     assert!(
         stdout.contains("ModernAlternative"),
-        "should show ModernAlternative kind: {}",
-        stdout
+        "should show ModernAlternative kind: {stdout}"
     );
 }
 
@@ -1668,16 +1648,14 @@ simple_logger = "4"
     let output = cmd.output().expect("run cargo-anoint");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("simple_logger"),
-        "should flag simple_logger: {}",
-        stdout
+        "should flag simple_logger: {stdout}"
     );
     assert!(
         stdout.contains("tracing"),
-        "should suggest tracing: {}",
-        stdout
+        "should suggest tracing: {stdout}"
     );
 }
 
@@ -1714,11 +1692,10 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("discarded error"),
-        "should flag .ok() as discarded error: {}",
-        stdout
+        "should flag .ok() as discarded error: {stdout}"
     );
 }
 
@@ -1755,11 +1732,10 @@ edition = "2021"
     let output = cmd.output().expect("run cargo-anoint bs");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         stdout.contains("lossy UTF-8"),
-        "should flag from_utf8_lossy: {}",
-        stdout
+        "should flag from_utf8_lossy: {stdout}"
     );
 }
 
@@ -1801,23 +1777,15 @@ serde = "1"
     let output = cmd.output().expect("run cargo-anoint --offline");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {}", stdout);
+    assert!(output.status.success(), "should exit 0: {stdout}");
     assert!(
         !stdout.contains("Security advisories"),
-        "offline mode should not fetch advisories: {}",
-        stdout
+        "offline mode should not fetch advisories: {stdout}"
     );
 }
 
-// A capability gate must operate on the selected resolution, not the union of
-// workspace packages, feature configurations, or dependency roles.
-#[test]
-fn overlap_gate_respects_feature_target_kind_and_exact_exception() {
+fn write_overlap_gate_fixture(root: &std::path::Path) {
     use std::fs;
-    use tempfile::TempDir;
-
-    let tmp = TempDir::new().expect("temp dir");
-    let root = tmp.path();
     fs::create_dir(root.join("src")).expect("src");
     fs::write(root.join("src/lib.rs"), "").expect("lib");
     fs::write(
@@ -1851,6 +1819,18 @@ reqwest = { path = "reqwest", optional = true }
         )
         .expect("crate manifest");
     }
+}
+
+// A capability gate must operate on the selected resolution, not the union of
+// workspace packages, feature configurations, or dependency roles.
+#[test]
+fn overlap_gate_respects_feature_target_kind_and_exact_exception() {
+    use std::fs;
+    use tempfile::TempDir;
+
+    let tmp = TempDir::new().expect("temp dir");
+    let root = tmp.path();
+    write_overlap_gate_fixture(root);
     let run = |extra: &[&str]| {
         let mut cmd = cargo_anoint_cmd();
         cmd.current_dir(root)
