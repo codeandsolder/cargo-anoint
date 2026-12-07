@@ -24,9 +24,13 @@ Without `--target`, Cargo resolves dependencies for all supported targets,
 so mutually exclusive platform providers may appear together. Repeat the
 gate for relevant configurations rather than assuming all features coexist.
 
-`--offline` skips live registry intelligence and OSV requests. Cargo metadata
-still needs access to the resolved dependency graph. Use Cargo's offline
-configuration after fetching dependencies if network isolation is required.
+`--offline` also passes Cargo's offline flag. Fetch the locked dependencies before an isolated scan. Use `--no-advisories --no-intel` to skip optional online intelligence while allowing Cargo to resolve dependencies.
+
+## Security audit and automatic repair
+
+`cargo anoint --security-only --fail-on-advisory` checks every crates.io package identity in the workspace lockfile, including transitive, optional, build, dev and target-specific entries. Maintenance-only advisories are reported separately and do not fail this gate. Incomplete OSV responses fail the explicit gate.
+
+`cargo anoint --fix-security` tries the published fixed versions with targeted `cargo update --precise`, rechecks the entire graph, and rolls back changes that fail resolution or introduce new security findings. Unresolved fixes that need new manifest constraints or source migrations remain explicit failures for Renovate or implementation work. This command modifies Cargo.lock, not project source.
 
 ## Organization policy
 
@@ -61,7 +65,7 @@ configuration after fetching dependencies if network isolation is required.
   JSON reports list these in `workspace_suggestions`; same-member advisories
   remain in the member's `dependency_suggestions`. Both use
   `kind: "AdvisoryOverlap"`. See [reviewed choices](docs/semantic-overlap-policy.md).
-- `--all-targets` adds build and development roles; it does not combine them
+- Normal and build roles are always scanned; `--all-targets` adds development roles; it does not combine them
   with the normal role into one provider set.
 
 A preference is an advisory recommendation, not an unconditional replacement.

@@ -1,5 +1,17 @@
 [
   {
+    "pattern": "bincode",
+    "replacement": "wincode, postcard, or bitcode",
+    "kind": "Unmaintained",
+    "reason": "Bincode is unmaintained. Migrate the wire format and persistent data deliberately, preserving bounds and testing serialization behavior.",
+    "source": "https://rustsec.org/advisories/RUSTSEC-2025-0141.html",
+    "condition": null,
+    "confidence": "High",
+    "migration_risk": "High",
+    "evidence_source": "RustSec",
+    "include_transitive": true
+  },
+  {
     "pattern": "chrono",
     "replacement": "jiff or time",
     "kind": "Unmaintained",

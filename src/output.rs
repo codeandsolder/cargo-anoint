@@ -414,7 +414,7 @@ pub fn render_advisories(report: &crate::advisories::AdvisoryReport) {
             return;
         }
         AdvisoryReport::Complete { checked, findings } => {
-            println!("OSV checked {checked} direct crates.io package versions.");
+            println!("OSV checked {checked} locked crates.io package versions.");
             findings
         }
     };
@@ -435,6 +435,19 @@ pub fn render_advisories(report: &crate::advisories::AdvisoryReport) {
         );
         for adv in &hit.advisories {
             let cve_tag = adv.cve().map_or_default(|c| format!(" · {c}"));
+            if let Some(kind) = &adv.informational {
+                println!("     Informational: {kind}");
+            }
+            if !adv.fixed_versions.is_empty() {
+                println!(
+                    "     Fixed versions: {}",
+                    adv.fixed_versions
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+            }
             println!(
                 "     {} {}{}",
                 adv.id.red().bold(),
@@ -444,7 +457,10 @@ pub fn render_advisories(report: &crate::advisories::AdvisoryReport) {
         }
     }
     println!();
-    println!("{}", "  Run `cargo audit` for patch guidance.".dimmed());
+    println!(
+        "{}",
+        "  Run `cargo anoint --fix-security` to apply resolvable security updates.".dimmed()
+    );
 }
 
 /// Write a machine-readable report to stdout.
