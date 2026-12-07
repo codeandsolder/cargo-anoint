@@ -87,6 +87,8 @@ async fn run_anoint_command(opts: &cli::AnointOpts) -> Result<()> {
     if opts.fix_security || opts.security_only {
         let report = if opts.fix_security {
             cargo_anoint::advisories::fix_lockfile(manifest).await?
+        } else if let Some(lock) = opts.lockfile.as_deref() {
+            cargo_anoint::advisories::audit_lockfile_path(lock).await?
         } else {
             cargo_anoint::advisories::audit_lockfile(manifest).await?
         };

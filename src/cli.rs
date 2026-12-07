@@ -11,7 +11,7 @@ pub struct Cli {
 #[derive(Subcommand, Debug)]
 pub enum Commands {
     /// Anoint your dependencies — modernize, optimize, and stay current.
-    Anoint(AnointCommand),
+    Anoint(Box<AnointCommand>),
     /// Run only the bullshit detector code audit.
     Bs(CodeAuditOpts),
 }
@@ -51,6 +51,15 @@ pub struct AnointOpts {
     /// Path to the Cargo.toml to analyze (defaults to current directory).
     #[arg(long, value_name = "PATH")]
     pub manifest_path: Option<std::path::PathBuf>,
+
+    /// Audit an exact Cargo.lock without discovering or resolving a workspace.
+    #[arg(
+        long,
+        requires = "security_only",
+        conflicts_with = "manifest_path",
+        value_name = "PATH"
+    )]
+    pub lockfile: Option<std::path::PathBuf>,
 
     /// Run the bullshit detector code audit.
     #[arg(long)]
