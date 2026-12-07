@@ -1659,7 +1659,11 @@ simple_logger = { path = "simple_logger" }
     let output = cmd.output().expect("run cargo-anoint");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {stdout}; stderr: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "should exit 0: {stdout}; stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(
         stdout.contains("simple_logger"),
         "should flag simple_logger: {stdout}"
