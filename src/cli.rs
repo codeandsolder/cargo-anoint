@@ -52,6 +52,15 @@ pub struct AnointOpts {
     #[arg(long, value_name = "PATH")]
     pub manifest_path: Option<std::path::PathBuf>,
 
+    /// Audit an exact Cargo.lock without discovering or resolving a workspace.
+    #[arg(
+        long,
+        requires = "security_only",
+        conflicts_with = "manifest_path",
+        value_name = "PATH"
+    )]
+    pub lockfile: Option<std::path::PathBuf>,
+
     /// Run the bullshit detector code audit.
     #[arg(long)]
     pub audit_code: bool,

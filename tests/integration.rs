@@ -2036,3 +2036,28 @@ reason = "Independent applications"
             .any(|f| f["kind"] == "AdvisoryOverlap" && f["current"] == "log+tracing")
     );
 }
+
+#[test]
+fn test_standalone_lockfile_security_audit_without_manifest() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let lock = tmp.path().join("Cargo.lock");
+    std::fs::write(&lock, "version = 4\n").expect("write lock");
+    cargo_anoint_cmd()
+        .current_dir(tmp.path())
+        .args([
+            "--security-only",
+            "--fail-on-advisory",
+            "--json",
+            "--lockfile",
+        ])
+        .arg(&lock)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"checked\": 0"));
+    cargo_anoint_cmd()
+        .current_dir(tmp.path())
+        .arg("--lockfile")
+        .arg(&lock)
+        .assert()
+        .failure();
+}

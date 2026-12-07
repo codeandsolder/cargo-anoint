@@ -18,9 +18,8 @@ concurrency:
 
 jobs:
   check:
-    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@8de5c29b43d0dca1c58ee0753911a234bf6717ca # main
+    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@834c39cd94d72e12dacb921382a7562a9d91a78e # ci-release
     with:
-      rust-toolchain: nightly-2026-12-03
       apt-packages: clang libclang-dev cmake
       strict-suites: |
         [{"name":"native","cargo":["--locked","--workspace","--all-targets"],"allow-test-panics":true}]
@@ -31,15 +30,45 @@ jobs:
         cargo anoint --help
         cargo anoint --workspace --offline --fail-on-overlap
         cargo anoint --feedback
-        cargo install cargo-audit --version 0.23.0 --locked
-        cargo audit
+        cargo anoint --security-only --fail-on-advisory
 
   merge-gate:
     name: CI merge gate
     if: ${{ always() }}
     needs: [check]
-    uses: codeandsolder/ci-workflows/.github/workflows/merge-gate.yml@8de5c29b43d0dca1c58ee0753911a234bf6717ca # main
+    uses: codeandsolder/ci-workflows/.github/workflows/merge-gate.yml@834c39cd94d72e12dacb921382a7562a9d91a78e # ci-release
     with:
       needs-json: ${{ toJSON(needs) }}
       expected-results: |
         [["check", "success"]]
+
+  promote-tool-source:
+    name: Promote validated scanner source
+    needs: merge-gate
+    if: always() && !cancelled() && needs.merge-gate.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: scanner-source-promotion
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Advance only when compiled source inputs change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) == "$GITHUB_SHA" ]] || exit 0
+          if git show-ref --verify --quiet refs/remotes/origin/ci-tool-source; then
+            git merge-base --is-ancestor origin/ci-tool-source "$GITHUB_SHA"
+            if git diff --quiet origin/ci-tool-source "$GITHUB_SHA" -- Cargo.toml Cargo.lock rust-toolchain.toml src data; then
+              exit 0
+            fi
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/ci-tool-source" -f sha="$GITHUB_SHA" -F force=false >/dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/ci-tool-source -f sha="$GITHUB_SHA" >/dev/null
+          fi

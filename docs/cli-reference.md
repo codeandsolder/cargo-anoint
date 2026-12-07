@@ -27,6 +27,9 @@ Invoked as `cargo anoint …` once `cargo-anoint` is on your `PATH` (`cargo inst
 |------|-------------|
 | `--manifest-path=PATH` | Workspace root or package `Cargo.toml` (defaults to cwd). Virtual `[workspace]` roots work with **`--workspace`**. |
 | `--offline` | Skip crates.io / osv.dev intelligence fetches. Reviewed embedded rules still apply. Also settable via `anoint.toml` `[settings].offline`. |
+| `--security-only --fail-on-advisory` | Audit the entire locked registry graph; fail on vulnerabilities or unavailable OSV. |
+| `--lockfile=PATH` | With security-only, audit a standalone lockfile without Cargo metadata. |
+| `--fix-security` | Apply verified targeted Cargo updates; fail if security findings remain. |
 | `--no-advisories` | Skip the osv.dev advisory check even when online. |
 | `--json` | Print unified JSON; cannot combine with **`--update-rules`**, **`--feedback`**, **`--summary`**. |
 | `--feedback` | Privacy-minded aggregate feedback block (**root crate only**). |

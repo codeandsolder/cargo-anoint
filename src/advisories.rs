@@ -369,9 +369,15 @@ async fn audit_inventory(packages: &Inventory) -> Result<Vec<CrateAdvisories>> {
 /// # Errors
 /// Missing or invalid lockfile, workspace discovery or OSV failure.
 pub async fn audit_lockfile(manifest: Option<&Path>) -> Result<AdvisoryReport> {
-    let lock = lockfile_path(manifest)?;
+    audit_lockfile_path(&lockfile_path(manifest)?).await
+}
+
+/// Audit a precise lockfile, including standalone published build inputs.
+/// # Errors
+/// Missing or invalid lockfile, or OSV failure.
+pub async fn audit_lockfile_path(lock: &Path) -> Result<AdvisoryReport> {
     let packages = inventory(
-        &std::fs::read_to_string(&lock).with_context(|| format!("read {}", lock.display()))?,
+        &std::fs::read_to_string(lock).with_context(|| format!("read {}", lock.display()))?,
     )?;
     let findings = audit_inventory(&packages).await?;
     Ok(AdvisoryReport::Complete {
