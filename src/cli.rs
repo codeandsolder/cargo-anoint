@@ -11,7 +11,7 @@ pub struct Cli {
 #[derive(Subcommand, Debug)]
 pub enum Commands {
     /// Anoint your dependencies — modernize, optimize, and stay current.
-    Anoint(AnointCommand),
+    Anoint(Box<AnointCommand>),
     /// Run only the bullshit detector code audit.
     Bs(CodeAuditOpts),
 }
