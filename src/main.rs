@@ -3,7 +3,6 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use cargo_metadata::semver::Version;
 use clap::Parser;
 use colored::Colorize;
 
@@ -22,31 +21,21 @@ async fn main() -> Result<()> {
     }
 }
 
-fn resolution_options(opts: &cli::AnointOpts) -> cargo_anoint::parser::ResolutionOptions {
+fn resolution_options(
+    opts: &cli::AnointOpts,
+    offline: bool,
+) -> cargo_anoint::parser::ResolutionOptions {
     cargo_anoint::parser::ResolutionOptions {
         all_features: opts.all_features,
         features: opts.features.clone(),
         no_default_features: opts.no_default_features,
         target: opts.target.clone(),
+        offline,
     }
 }
 
 const fn use_tagged_suggestions(opts: &cli::AnointOpts) -> bool {
     opts.workspace || !opts.package.is_empty()
-}
-
-fn unique_direct_registry_dependency_versions<'a>(
-    snapshots: impl Iterator<Item = &'a cargo_anoint::parser::PackageResult>,
-) -> Vec<(&'a str, &'a Version)> {
-    let mut seen = std::collections::HashSet::new();
-    snapshots
-        .flat_map(|snapshot| snapshot.deps.iter())
-        .filter(|dependency| dependency.is_direct() && dependency.is_crates_io())
-        .filter_map(|dependency| {
-            let key = (dependency.name.as_str(), &dependency.version);
-            seen.insert(key).then_some(key)
-        })
-        .collect()
 }
 
 fn maybe_fail_on_exit(
@@ -88,6 +77,29 @@ async fn run_anoint_command(opts: &cli::AnointOpts) -> Result<()> {
     let manifest = opts.manifest_path.as_deref();
     let policy = load_policy(opts.policy.as_deref(), manifest)?;
 
+    let offline = opts.offline || policy.as_ref().is_some_and(|p| p.settings.offline);
+    if opts.fix_security || opts.security_only || opts.fail_on_advisory {
+        anyhow::ensure!(
+            !offline && !opts.no_advisories,
+            "security auditing requires online OSV access"
+        );
+    }
+    if opts.fix_security || opts.security_only {
+        let report = if opts.fix_security {
+            cargo_anoint::advisories::fix_lockfile(manifest).await?
+        } else {
+            cargo_anoint::advisories::audit_lockfile(manifest).await?
+        };
+        if opts.json {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        } else {
+            cargo_anoint::output::render_advisories(&report);
+        }
+        if opts.fix_security || opts.fail_on_advisory {
+            report.require_clean()?;
+        }
+        return Ok(());
+    }
     let levels = if opts.fail_on.is_empty() {
         policy
             .as_ref()
@@ -110,12 +122,23 @@ async fn run_anoint_command(opts: &cli::AnointOpts) -> Result<()> {
         return Ok(());
     }
     let scan = DependencyScan::new(opts, policy.as_ref())?;
+    let report = if opts.summary && !opts.fail_on_advisory {
+        cargo_anoint::advisories::AdvisoryReport::Skipped
+    } else {
+        scan.advisory_report(opts).await
+    };
     if opts.summary {
         scan.summary();
+        if opts.fail_on_advisory {
+            cargo_anoint::output::render_advisories(&report);
+        }
     } else if opts.json {
-        scan.render_json(opts).await?;
+        scan.render_json(opts, &report)?;
     } else {
-        scan.render_text(opts).await?;
+        scan.render_text(opts, &report).await?;
+    }
+    if opts.fail_on_advisory {
+        report.require_clean()?;
     }
     maybe_fail_on_exit(
         &scan.suggestions().collect::<Vec<_>>(),
@@ -166,7 +189,10 @@ impl DependencyScan {
                 cargo_anoint::parser::PackageSelection::Root
             },
             effective_all_targets,
-            &resolution_options(opts),
+            &resolution_options(
+                opts,
+                opts.offline || policy.is_some_and(|p| p.settings.offline),
+            ),
         )?;
         let rules = cargo_anoint::suggestions::load_rules()?;
 
@@ -239,7 +265,11 @@ impl DependencyScan {
         println!();
     }
 
-    async fn render_json(&self, opts: &cli::AnointOpts) -> Result<()> {
+    fn render_json(
+        &self,
+        opts: &cli::AnointOpts,
+        report: &cargo_anoint::advisories::AdvisoryReport,
+    ) -> Result<()> {
         let packages_for_json: Vec<cargo_anoint::output::JsonPackageOutput<'_>> = self
             .packages
             .iter()
@@ -261,7 +291,6 @@ impl DependencyScan {
         } else {
             None
         };
-        let advisories_for_json = self.advisory_report(opts).await;
         let report = cargo_anoint::output::JsonReportUnified {
             cargo_anoint_version: env!("CARGO_PKG_VERSION"),
             workspace_scan: opts.workspace || self.packages.len() > 1,
@@ -269,7 +298,7 @@ impl DependencyScan {
             workspace_suggestions: &self.workspace_suggestions,
             code_audit: merged_audit.as_ref(),
             hardcoded_values: None,
-            security_advisories: advisories_for_json,
+            security_advisories: report.clone(),
         };
         cargo_anoint::output::render_unified_json(&report)?;
         Ok(())
@@ -279,16 +308,12 @@ impl DependencyScan {
         &self,
         opts: &cli::AnointOpts,
     ) -> cargo_anoint::advisories::AdvisoryReport {
-        use cargo_anoint::advisories::{AdvisoryReport, fetch_advisories_batch_for_versions};
+        use cargo_anoint::advisories::{AdvisoryReport, audit_lockfile};
         if self.offline || opts.no_advisories {
             return AdvisoryReport::Skipped;
         }
-        let dependencies = unique_direct_registry_dependency_versions(self.snapshots());
-        match fetch_advisories_batch_for_versions(&dependencies).await {
-            Ok(findings) => AdvisoryReport::Complete {
-                checked: dependencies.len(),
-                findings,
-            },
+        match audit_lockfile(opts.manifest_path.as_deref()).await {
+            Ok(report) => report,
             Err(error) => AdvisoryReport::Unavailable {
                 error: format!("{error:#}"),
             },
@@ -298,8 +323,9 @@ impl DependencyScan {
     async fn fetch_intel(
         &self,
         views: &[cargo_anoint::output::PackageSuggestionView<'_>],
+        no_intel: bool,
     ) -> HashMap<String, cargo_anoint::intel::CrateIntel> {
-        if self.offline {
+        if self.offline || no_intel {
             return HashMap::new();
         }
         let crate_names: Vec<&str> = views
@@ -343,7 +369,11 @@ impl DependencyScan {
         }
     }
 
-    async fn render_text(&self, opts: &cli::AnointOpts) -> Result<()> {
+    async fn render_text(
+        &self,
+        opts: &cli::AnointOpts,
+        report: &cargo_anoint::advisories::AdvisoryReport,
+    ) -> Result<()> {
         println!("🙏 cargo-anoint v{}", env!("CARGO_PKG_VERSION"));
         println!();
         print_dependency_summary(&self.snapshots().collect::<Vec<_>>());
@@ -364,14 +394,14 @@ impl DependencyScan {
             )
             .collect();
 
-        let intel = self.fetch_intel(&views).await;
+        let intel = self.fetch_intel(&views, opts.no_intel).await;
         cargo_anoint::output::render_packages_modernization(
             &views,
             &self.workspace_suggestions,
             &intel,
         );
 
-        cargo_anoint::output::render_advisories(&self.advisory_report(opts).await);
+        cargo_anoint::output::render_advisories(report);
 
         if opts.audit_code {
             cargo_anoint::output::render_code_audit_report(&self.audit()?, opts.verbose);

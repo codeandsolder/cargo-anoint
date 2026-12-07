@@ -92,6 +92,7 @@ pub struct ResolutionOptions {
     pub features: Vec<String>,
     pub no_default_features: bool,
     pub target: Option<String>,
+    pub offline: bool,
 }
 
 /// Which workspace packages to analyze.
@@ -107,7 +108,7 @@ pub enum PackageSelection<'a> {
 
 /// Resolve Cargo dependency snapshots for the selected packages.
 ///
-/// With `all_targets`, direct dependencies include development and build dependencies.
+/// Normal and build dependencies are included; `all_targets` additionally includes development dependencies.
 /// # Errors
 /// Returns an error if metadata resolution fails or the package selection is invalid.
 pub fn get_package_snapshots(
@@ -127,6 +128,9 @@ pub fn get_package_snapshots(
         cmd.features(CargoOpt::SomeFeatures(resolution.features.clone()));
     }
     let mut args = Vec::new();
+    if resolution.offline {
+        args.push("--offline".into());
+    }
     // Only the actual workspace lockfile matters. An unrelated ancestor
     // package can have a Cargo.lock without owning this package.
     let layout = metadata_command(manifest_path)
@@ -318,8 +322,7 @@ fn dependency_kind_active(
 
 /// Resolve flattened dependency list relative to `root_pkg_id`'s subtree.
 ///
-/// When `all_targets` is false (the default), only `[dependencies]` entries are treated as
-/// direct. When true, `[dev-dependencies]` and `[build-dependencies]` are also considered direct.
+/// Normal and build dependency roles are always included. Development edges are included with `all_targets`.
 fn resolve_deps_for_root(
     root_pkg_id: &PackageId,
     resolve: &Resolve,
@@ -333,7 +336,7 @@ fn resolve_deps_for_root(
 
     let mut direct_roles: HashMap<&PackageId, Vec<DependencyKind>> = HashMap::new();
     for (edge, kind) in active_edges(root_node, pkg_map) {
-        if all_targets || kind.kind == DependencyKind::Normal {
+        if all_targets || kind.kind != DependencyKind::Development {
             let roles = direct_roles.entry(&edge.pkg).or_default();
             if !roles.contains(&kind.kind) {
                 roles.push(kind.kind);

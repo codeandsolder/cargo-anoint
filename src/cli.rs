@@ -90,7 +90,7 @@ pub struct AnointOpts {
     #[arg(long)]
     pub target: Option<String>,
 
-    /// Skip live advisory and crate-intelligence requests; Cargo still resolves dependencies.
+    /// Forbid network access during Cargo metadata resolution and live scans.
     #[arg(long)]
     pub offline: bool,
 
@@ -117,6 +117,18 @@ pub struct AnointOpts {
     /// Skip the security advisory check (osv.dev) even when online.
     #[arg(long)]
     pub no_advisories: bool,
+    /// Skip optional registry intelligence while permitting Cargo dependency resolution.
+    #[arg(long)]
+    pub no_intel: bool,
+    /// Fail if the full locked registry graph contains a vulnerability or OSV is unavailable.
+    #[arg(long, conflicts_with_all = ["offline", "no_advisories", "feedback", "update_rules", "explain", "init_ci", "init_hooks"])]
+    pub fail_on_advisory: bool,
+    /// Audit only the entire Cargo.lock, without dependency modernization or source scanning.
+    #[arg(long, conflicts_with_all = ["offline", "no_advisories", "feedback", "summary", "update_rules", "explain", "init_ci", "init_hooks", "audit_code", "fail_on", "fail_on_overlap", "fix_security"])]
+    pub security_only: bool,
+    /// Automatically repair resolvable security findings with verified targeted Cargo updates.
+    #[arg(long, conflicts_with_all = ["offline", "no_advisories", "feedback", "summary", "update_rules", "explain", "init_ci", "init_hooks", "audit_code", "fail_on", "fail_on_overlap"])]
+    pub fix_security: bool,
 }
 
 #[derive(Args, Debug)]
