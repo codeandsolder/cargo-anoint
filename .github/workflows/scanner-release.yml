@@ -24,12 +24,12 @@ jobs:
           persist-credentials: false
       - name: Resolve quarantined toolchain
         id: compiler
-        uses: codeandsolder/ci-workflows/.github/actions/resolve-rust-toolchain@f2d244d6f8615ed0bc4ab5a66aaa3cef8b6c91c3 # main
+        uses: codeandsolder/ci-workflows/.github/actions/resolve-rust-toolchain@1c67792e41636cd6021e2c44f5e03713a382c5b7 # main
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: ${{ steps.compiler.outputs.channel }}
       - name: Setup mandatory sccache
-        uses: codeandsolder/ci-workflows/.github/actions/setup-sccache@f2d244d6f8615ed0bc4ab5a66aaa3cef8b6c91c3 # main
+        uses: codeandsolder/ci-workflows/.github/actions/setup-sccache@1c67792e41636cd6021e2c44f5e03713a382c5b7 # main
         with:
           rust-toolchain: ${{ steps.compiler.outputs.channel }}
           cache-scope: scanner-release
@@ -55,4 +55,4 @@ jobs:
           gh release create "$tag" cargo-anoint-linux-x86_64 cargo-anoint-linux-x86_64.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CI scanner $GITHUB_SHA" --notes "Linux x86_64 scanner built from $GITHUB_SHA on Ubuntu 24.04 using the locked dependency graph." --latest=false
       - name: Finalize mandatory sccache
         if: always()
-        uses: codeandsolder/ci-workflows/.github/actions/finalize-sccache@f2d244d6f8615ed0bc4ab5a66aaa3cef8b6c91c3 # main
+        uses: codeandsolder/ci-workflows/.github/actions/finalize-sccache@1c67792e41636cd6021e2c44f5e03713a382c5b7 # main
