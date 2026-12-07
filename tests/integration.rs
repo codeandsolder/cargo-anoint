@@ -1631,13 +1631,24 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-simple_logger = "4"
+simple_logger = { path = "simple_logger" }
 "#,
     )
     .expect("write Cargo.toml");
 
     fs::create_dir_all(tmp.path().join("src")).expect("create src");
     fs::write(tmp.path().join("src/main.rs"), "fn main() {}\n").expect("write main.rs");
+
+    // A real local Cargo dependency exercises the rule without depending on
+    // whether the runner happens to have simple_logger in its registry cache.
+    let dependency = tmp.path().join("simple_logger");
+    fs::create_dir_all(dependency.join("src")).expect("create dependency source");
+    fs::write(
+        dependency.join("Cargo.toml"),
+        "[package]\nname = \"simple_logger\"\nversion = \"4.0.0\"\nedition = \"2021\"\n",
+    )
+    .expect("write dependency manifest");
+    fs::write(dependency.join("src/lib.rs"), "").expect("write dependency source");
 
     let mut cmd = Command::new(assert_cmd::cargo::cargo_bin!("cargo-anoint"));
     cmd.arg("anoint")
@@ -1648,7 +1659,7 @@ simple_logger = "4"
     let output = cmd.output().expect("run cargo-anoint");
     let stdout = String::from_utf8_lossy(&output.stdout);
 
-    assert!(output.status.success(), "should exit 0: {stdout}");
+    assert!(output.status.success(), "should exit 0: {stdout}; stderr: {}", String::from_utf8_lossy(&output.stderr));
     assert!(
         stdout.contains("simple_logger"),
         "should flag simple_logger: {stdout}"
