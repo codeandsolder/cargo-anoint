@@ -239,7 +239,10 @@ pub async fn fetch_advisories_batch_for_versions(
     }
     ensure!(pending.is_empty(), "OSV pagination limit exceeded");
     let mut details = BTreeMap::new();
-    for id in ids.iter().flatten().collect::<BTreeSet<_>>() {
+    for id in ids.iter().flatten() {
+        if details.contains_key(id) {
+            continue;
+        }
         ensure!(
             id.bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')),
@@ -397,8 +400,9 @@ fn fix_candidates(hit: &CrateAdvisories) -> BTreeSet<Version> {
         .collect()
 }
 
-/// Apply narrowly targeted Cargo lockfile updates. The current manifest stays
-/// authoritative; constraints that require source changes are reported for a
+/// Apply narrowly targeted Cargo lockfile updates.
+///
+/// The current manifest stays authoritative; constraints requiring source changes are reported for a
 /// separate Renovate/implementation PR. Each accepted update must remove the
 /// targeted vulnerability without adding another to the full lock graph.
 /// # Errors
