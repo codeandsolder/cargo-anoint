@@ -323,8 +323,9 @@ impl DependencyScan {
     async fn fetch_intel(
         &self,
         views: &[cargo_anoint::output::PackageSuggestionView<'_>],
+        no_intel: bool,
     ) -> HashMap<String, cargo_anoint::intel::CrateIntel> {
-        if self.offline || opts.no_intel {
+        if self.offline || no_intel {
             return HashMap::new();
         }
         let crate_names: Vec<&str> = views
@@ -393,7 +394,7 @@ impl DependencyScan {
             )
             .collect();
 
-        let intel = self.fetch_intel(&views).await;
+        let intel = self.fetch_intel(&views, opts.no_intel).await;
         cargo_anoint::output::render_packages_modernization(
             &views,
             &self.workspace_suggestions,
