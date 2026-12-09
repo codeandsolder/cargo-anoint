@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   check:
-    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@1e56d0136a426d2aff1096e95e66f4aea6ffff50 # ci-release
+    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@a168497a19c0ea02ea9da119da9af8afdfc53271 # ci-release
     with:
       apt-packages: clang libclang-dev cmake
       strict-suites: |
@@ -36,7 +36,7 @@ jobs:
     name: CI merge gate
     if: ${{ always() }}
     needs: [check]
-    uses: codeandsolder/ci-workflows/.github/workflows/merge-gate.yml@1e56d0136a426d2aff1096e95e66f4aea6ffff50 # ci-release
+    uses: codeandsolder/ci-workflows/.github/workflows/merge-gate.yml@a168497a19c0ea02ea9da119da9af8afdfc53271 # ci-release
     with:
       needs-json: ${{ toJSON(needs) }}
       expected-results: |
