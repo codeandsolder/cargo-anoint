@@ -1,0 +1,3 @@
+[manifest."tests/fixtures/old-rust-project/Cargo.toml"]
+edition = "2018"
+reason = "Real-project analysis fixture representing a legacy Rust CLI with outdated dependencies."
