@@ -35,7 +35,7 @@ cargo_metadata = "0.23"
 toml_edit = { version = "0.25", features = ["serde"] }
 
 # HTTP client
-wreq = { git = "https://github.com/codeandsolder/wreq-exp.git", rev = "f5c5c8ba625e8036a9d2ff8d4a5f7b542eab06bd", default-features = false, features = ["webpki-roots", "tokio-rt", "http2", "json"] }
+wreq = { git = "https://github.com/codeandsolder/wreq-exp.git", rev = "65b4463e0c4fecaad255cd4fcfe4cc8642ee1f92", default-features = false, features = ["webpki-roots", "tokio-rt", "http2", "json"] }
 tokio = { version = "1.54.1", features = ["rt", "macros", "time", "fs"] }
 
 # Serialization
