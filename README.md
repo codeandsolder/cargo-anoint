@@ -65,6 +65,13 @@ gate for relevant configurations rather than assuming all features coexist.
   JSON reports list these in `workspace_suggestions`; same-member advisories
   remain in the member's `dependency_suggestions`. Both use
   `kind: "AdvisoryOverlap"`. See [reviewed choices](docs/semantic-overlap-policy.md).
+- Identical dependency remediation findings are grouped once in
+  `workspace_suggestions` after per-member policy filtering, with a
+  `consumers` list. Distinct recommendations and provider conflicts retain
+  their own scopes. The `owners` list records active immediate declaring
+  package and dependency identities, dependency role, target predicate,
+  and any feature forwarding. A consumer is not necessarily the package
+  whose manifest needs changing.
 - Normal and build roles are always scanned; `--all-targets` adds development roles; it does not combine them
   with the normal role into one provider set.
 

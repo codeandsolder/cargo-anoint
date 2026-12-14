@@ -55,6 +55,24 @@ fn print_suggestion_detail<S: BuildHasher>(
         format!("evidence: {}", evidence_label(suggestion.evidence_source)).dimmed()
     );
     println!("   {}", suggestion.reason.dimmed());
+    if suggestion.consumers.len() > 1 {
+        println!("   Consumers: {}", suggestion.consumers.join(", "));
+    }
+    for owner in &suggestion.owners {
+        println!(
+            "   Declared by {} → {} ({}, {})",
+            owner.owner,
+            owner.dependency,
+            owner.role,
+            owner.target.as_deref().unwrap_or("all targets")
+        );
+        if !owner.feature_forwarding.is_empty() {
+            println!(
+                "     Feature forwarding: {}",
+                owner.feature_forwarding.join(", ")
+            );
+        }
+    }
     if let Some(condition) = &suggestion.condition {
         println!("   Review condition: {condition}");
     }
@@ -169,7 +187,10 @@ fn render_workspace_suggestions<S: BuildHasher>(
     intel: &HashMap<String, CrateIntel, S>,
 ) {
     if !suggestions.is_empty() {
-        println!("\n{}", "Workspace provider divergence (advisory)".bold());
+        println!(
+            "\n{}",
+            "Workspace recommendations and provider divergence".bold()
+        );
         for suggestion in suggestions {
             print_suggestion_detail(suggestion, intel, &HashSet::new());
         }

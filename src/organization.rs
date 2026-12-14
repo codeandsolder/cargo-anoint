@@ -154,6 +154,8 @@ fn finding(
         migration_risk: MigrationRisk::High,
         evidence_source: EvidenceSource::Heuristic,
         package: package.map(str::to_owned),
+        owners: Vec::new(),
+        consumers: Vec::new(),
     }
 }
 
@@ -585,6 +587,7 @@ mod tests {
             source: source.map(str::to_owned),
             repository: Some("https://github.com/upstream/project".into()),
             normal_dependencies: vec![],
+            owners: Vec::new(),
             direct_kinds: if direct {
                 vec![cargo_metadata::DependencyKind::Normal]
             } else {

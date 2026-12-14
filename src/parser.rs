@@ -11,6 +11,19 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+/// A resolved dependency declaration that owns an active edge in the selected graph.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub struct DependencyOwner {
+    pub owner: String,
+    pub owner_id: String,
+    pub dependency: String,
+    pub dependency_id: String,
+    pub role: String,
+    pub target: Option<String>,
+    /// Active feature forwarding through the dependency alias.
+    pub feature_forwarding: Vec<String>,
+}
+
 /// A resolved dependency with its name, version, and enabled features.
 #[derive(Debug, Clone)]
 pub struct ResolvedDep {
@@ -25,6 +38,7 @@ pub struct ResolvedDep {
     pub direct_kinds: Vec<DependencyKind>,
     /// For direct packages, names of active, immediate normal dependencies.
     pub normal_dependencies: Vec<String>,
+    pub owners: Vec<DependencyOwner>,
 }
 
 impl ResolvedDep {
@@ -320,6 +334,54 @@ fn dependency_kind_active(
     !matched
 }
 
+fn dependency_owner(
+    node: &Node,
+    edge: &NodeDep,
+    kind: &DepKindInfo,
+    packages: &HashMap<&PackageId, &Package>,
+) -> Result<DependencyOwner> {
+    let parent = packages
+        .get(&node.id)
+        .context("Dependency owner missing from metadata")?;
+    let child = packages
+        .get(&edge.pkg)
+        .context("Owned dependency missing from metadata")?;
+    let feature_forwarding = node
+        .features
+        .iter()
+        .filter_map(|feature| parent.features.get(feature.as_str()))
+        .flatten()
+        .filter(|value| {
+            value.split_once('/').is_some_and(|(alias, _)| {
+                let alias = alias.trim_end_matches('?');
+                parent.dependencies.iter().any(|decl| {
+                    let declared = decl.rename.as_deref().unwrap_or(&decl.name);
+                    declared == alias
+                        && decl.name == child.name.as_str()
+                        && decl.kind == kind.kind
+                        && decl.target == kind.target
+                        && decl.req.matches(&child.version)
+                        && (alias.replace('-', "_") == edge.name
+                            || (decl.rename.is_none()
+                                && child.targets.iter().any(|target| target.name == edge.name)))
+                })
+            })
+        })
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    Ok(DependencyOwner {
+        owner: format!("{}@{}", parent.name, parent.version),
+        owner_id: parent.id.repr.clone(),
+        dependency: format!("{}@{}", child.name, child.version),
+        dependency_id: child.id.repr.clone(),
+        role: kind.kind.to_string(),
+        target: kind.target.as_ref().map(ToString::to_string),
+        feature_forwarding,
+    })
+}
+
 /// Resolve flattened dependency list relative to `root_pkg_id`'s subtree.
 ///
 /// Normal and build dependency roles are always included. Development edges are included with `all_targets`.
@@ -334,9 +396,14 @@ fn resolve_deps_for_root(
         .get(root_pkg_id)
         .ok_or_else(|| anyhow::anyhow!("Root node missing in resolve.nodes"))?;
 
+    let mut owners: HashMap<&PackageId, BTreeSet<DependencyOwner>> = HashMap::new();
     let mut direct_roles: HashMap<&PackageId, Vec<DependencyKind>> = HashMap::new();
     for (edge, kind) in active_edges(root_node, pkg_map) {
         if all_targets || kind.kind != DependencyKind::Development {
+            owners
+                .entry(&edge.pkg)
+                .or_default()
+                .insert(dependency_owner(root_node, edge, kind, pkg_map)?);
             let roles = direct_roles.entry(&edge.pkg).or_default();
             if !roles.contains(&kind.kind) {
                 roles.push(kind.kind);
@@ -353,12 +420,15 @@ fn resolve_deps_for_root(
         let node = node_map
             .get(id)
             .ok_or_else(|| anyhow::anyhow!("Reachable dependency {id} missing from resolution"))?;
-        pending.extend(
-            active_edges(node, pkg_map)
-                .into_iter()
-                .filter(|(_, kind)| kind.kind != DependencyKind::Development)
-                .map(|(edge, _)| &edge.pkg),
-        );
+        for (edge, kind) in active_edges(node, pkg_map) {
+            if kind.kind != DependencyKind::Development {
+                owners
+                    .entry(&edge.pkg)
+                    .or_default()
+                    .insert(dependency_owner(node, edge, kind, pkg_map)?);
+                pending.push(&edge.pkg);
+            }
+        }
     }
 
     let mut deps = Vec::new();
@@ -405,6 +475,11 @@ fn resolve_deps_for_root(
                 Vec::new()
             },
             direct_kinds: direct_roles.remove(&node.id).unwrap_or_default(),
+            owners: owners
+                .remove(&node.id)
+                .unwrap_or_default()
+                .into_iter()
+                .collect(),
         });
     }
 

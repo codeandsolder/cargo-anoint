@@ -286,6 +286,8 @@ suppress = true
             migration_risk: crate::suggestions::MigrationRisk::Low,
             evidence_source: crate::suggestions::EvidenceSource::Heuristic,
             package: None,
+            owners: Vec::new(),
+            consumers: Vec::new(),
         }];
 
         let filtered = apply_policy(suggestions, &policy);
@@ -312,6 +314,8 @@ suppress = true
                 migration_risk: crate::suggestions::MigrationRisk::Medium,
                 evidence_source: crate::suggestions::EvidenceSource::Heuristic,
                 package: None,
+                owners: Vec::new(),
+                consumers: Vec::new(),
             })
             .collect();
 
@@ -339,6 +343,8 @@ suppress = true
                 migration_risk: crate::suggestions::MigrationRisk::Medium,
                 evidence_source: crate::suggestions::EvidenceSource::Heuristic,
                 package: None,
+                owners: Vec::new(),
+                consumers: Vec::new(),
             },
             crate::suggestions::Suggestion {
                 kind: crate::suggestions::SuggestionKind::ModernAlternative,
@@ -352,6 +358,8 @@ suppress = true
                 migration_risk: crate::suggestions::MigrationRisk::Medium,
                 evidence_source: crate::suggestions::EvidenceSource::Heuristic,
                 package: None,
+                owners: Vec::new(),
+                consumers: Vec::new(),
             },
         ];
 

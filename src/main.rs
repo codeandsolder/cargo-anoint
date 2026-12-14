@@ -199,7 +199,7 @@ impl DependencyScan {
         let rules = cargo_anoint::suggestions::load_rules()?;
 
         let workspace_suggestions = cargo_anoint::suggestions::analyze_workspace(&snapshots)?;
-        let workspace_suggestions = match policy {
+        let mut workspace_suggestions = match policy {
             Some(policy) => {
                 cargo_anoint::policy::apply_workspace_policy(workspace_suggestions, policy)
             }
@@ -218,6 +218,21 @@ impl DependencyScan {
             });
         }
 
+        let mut member_findings: Vec<_> = packages
+            .iter_mut()
+            .map(|package| {
+                (
+                    package.snapshot.name.clone(),
+                    std::mem::take(&mut package.suggestions),
+                )
+            })
+            .collect();
+        workspace_suggestions.extend(cargo_anoint::suggestions::group_recommendations(
+            &mut member_findings,
+        ));
+        for (package, (_, findings)) in packages.iter_mut().zip(member_findings) {
+            package.suggestions = findings;
+        }
         Ok(Self {
             packages,
             workspace_suggestions,
@@ -891,6 +906,7 @@ mod registry_tests {
             repository: None,
             direct_kinds: Vec::new(),
             normal_dependencies: Vec::new(),
+            owners: Vec::new(),
         }
     }
 
