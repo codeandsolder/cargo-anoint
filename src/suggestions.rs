@@ -1,10 +1,10 @@
 //! Suggestion engine — rule-based recommendations from blessed.rs mappings.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::parser::ResolvedDep;
+use crate::parser::{DependencyOwner, ResolvedDep};
 
 /// A modernization suggestion for a specific dependency.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -23,10 +23,16 @@ pub struct Suggestion {
     /// Workspace member that triggered this suggestion (root-only runs use `None`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
+    /// Immediate declaring packages, rather than workspace members merely reaching the dependency.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owners: Vec<DependencyOwner>,
+    /// Selected workspace members reaching the affected dependency.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub consumers: Vec<String>,
 }
 
 /// The type of suggestion.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SuggestionKind {
     /// Replace with a modern alternative crate.
     ModernAlternative,
@@ -45,7 +51,19 @@ pub enum SuggestionKind {
 }
 
 /// Impact level of a suggestion.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, clap::ValueEnum)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    clap::ValueEnum,
+)]
 pub enum Impact {
     High,
     Medium,
@@ -53,7 +71,7 @@ pub enum Impact {
 }
 
 /// Confidence level for a recommendation.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Confidence {
     High,
     Medium,
@@ -61,7 +79,7 @@ pub enum Confidence {
 }
 
 /// Estimated migration risk for applying a recommendation.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MigrationRisk {
     High,
     Medium,
@@ -69,7 +87,7 @@ pub enum MigrationRisk {
 }
 
 /// Primary evidence behind a recommendation.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EvidenceSource {
     BlessedRs,
     RustSec,
@@ -176,12 +194,100 @@ pub fn analyze(
                 migration_risk: rule.migration_risk,
                 evidence_source: rule.evidence_source,
                 package: package_label.map(String::from),
+                owners: Vec::new(),
+                consumers: Vec::new(),
             });
         }
     }
 
     suggestions.extend(crate::organization::analyze(deps, package_label)?);
+    for suggestion in &mut suggestions {
+        suggestion.owners = deps
+            .iter()
+            .filter(|dep| {
+                suggestion
+                    .current
+                    .split('+')
+                    .any(|name| name.trim() == dep.name)
+            })
+            .flat_map(|dep| dep.owners.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+    }
     Ok(suggestions)
+}
+
+/// Merge identical remediation recommendations across consumers, without merging
+/// package-local provider conflicts or distinct evidence/conditions.
+pub fn group_recommendations(packages: &mut [(String, Vec<Suggestion>)]) -> Vec<Suggestion> {
+    #[derive(PartialEq, Eq, PartialOrd, Ord)]
+    struct Key {
+        kind: SuggestionKind,
+        current: String,
+        recommended: String,
+        reason: String,
+        condition: Option<String>,
+        source: String,
+        impact: Impact,
+        confidence: Confidence,
+        risk: MigrationRisk,
+        evidence: EvidenceSource,
+    }
+    let mut groups = BTreeMap::<Key, Vec<(usize, Suggestion)>>::new();
+    for (index, (name, findings)) in packages.iter_mut().enumerate() {
+        let mut local = Vec::new();
+        for mut finding in std::mem::take(findings) {
+            finding.consumers = vec![name.clone()];
+            if matches!(
+                finding.kind,
+                SuggestionKind::CapabilityOverlap
+                    | SuggestionKind::AdvisoryOverlap
+                    | SuggestionKind::ComboWin
+            ) {
+                local.push(finding);
+                continue;
+            }
+            let key = Key {
+                kind: finding.kind,
+                current: finding.current.clone(),
+                recommended: finding.recommended.clone(),
+                reason: finding.reason.clone(),
+                condition: finding.condition.clone(),
+                source: finding.source.clone(),
+                impact: finding.impact,
+                confidence: finding.confidence,
+                risk: finding.migration_risk,
+                evidence: finding.evidence_source,
+            };
+            groups.entry(key).or_default().push((index, finding));
+        }
+        *findings = local;
+    }
+    let mut workspace = Vec::new();
+    for entries in groups.into_values() {
+        let consumers: BTreeSet<_> = entries
+            .iter()
+            .flat_map(|(_, finding)| finding.consumers.iter().cloned())
+            .collect();
+        if consumers.len() < 2 {
+            for (index, finding) in entries {
+                packages[index].1.push(finding);
+            }
+            continue;
+        }
+        let owners = entries
+            .iter()
+            .flat_map(|(_, finding)| finding.owners.iter().cloned())
+            .collect::<BTreeSet<_>>();
+        if let Some((_, mut finding)) = entries.into_iter().next() {
+            finding.package = None;
+            finding.consumers = consumers.into_iter().collect();
+            finding.owners = owners.into_iter().collect();
+            workspace.push(finding);
+        }
+    }
+    workspace
 }
 
 /// Review provider divergence across selected workspace members.
@@ -273,6 +379,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: if is_direct {
                     vec![cargo_metadata::DependencyKind::Normal]
                 } else {
@@ -316,6 +423,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
             ResolvedDep {
@@ -326,6 +434,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
         ];
@@ -348,6 +457,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
             ResolvedDep {
@@ -358,6 +468,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
         ];
@@ -406,6 +517,7 @@ mod tests {
             source: Some("registry".into()),
             repository: None,
             normal_dependencies: vec![],
+            owners: Vec::new(),
             direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
         }];
 
@@ -429,6 +541,7 @@ mod tests {
             source: Some("registry".into()),
             repository: None,
             normal_dependencies: vec![],
+            owners: Vec::new(),
             direct_kinds: vec![], // transitive — should be ignored
         }];
 
@@ -451,6 +564,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
             ResolvedDep {
@@ -461,6 +575,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
             ResolvedDep {
@@ -471,6 +586,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
         ];
@@ -497,6 +613,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
             ResolvedDep {
@@ -507,6 +624,7 @@ mod tests {
                 source: Some("registry".into()),
                 repository: None,
                 normal_dependencies: vec![],
+                owners: Vec::new(),
                 direct_kinds: vec![cargo_metadata::DependencyKind::Normal],
             },
         ];
@@ -539,6 +657,7 @@ mod tests {
             source: None,
             repository: None,
             normal_dependencies: vec![],
+            owners: Vec::new(),
             direct_kinds: vec![],
         };
         let findings = analyze(&[dep], &load_rules().expect("embedded rules"), None)

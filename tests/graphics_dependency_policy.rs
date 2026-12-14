@@ -13,6 +13,7 @@ fn dependency(name: &str, direct: bool) -> ResolvedDep {
         source: None,
         repository: None,
         normal_dependencies: vec![],
+        owners: Vec::new(),
         direct_kinds: if direct {
             vec![DependencyKind::Normal]
         } else {

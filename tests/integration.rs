@@ -2061,3 +2061,83 @@ fn test_standalone_lockfile_security_audit_without_manifest() {
         .assert()
         .failure();
 }
+
+#[test]
+fn shared_transitive_remediation_reports_actual_owner_once() {
+    use std::fs;
+    let tmp = tempfile::tempdir().expect("temp workspace");
+    let root = tmp.path();
+    fs::write(
+        root.join("Cargo.toml"),
+        r#"
+[workspace]
+resolver = "2"
+members = ["a", "b"]
+exclude = ["helper", "paste"]
+"#,
+    )
+    .expect("workspace manifest");
+    for (name, deps) in [
+        (
+            "a",
+            "[dependencies]\nhelper = {path = \"../helper\", features = [\"forward\"]}",
+        ),
+        (
+            "b",
+            "[dependencies]\nhelper = {path = \"../helper\", features = [\"forward\"]}",
+        ),
+        (
+            "helper",
+            "[dependencies]\nmacros = {package = \"paste\", path = \"../paste\", optional = true}\n[features]\nforward = [\"macros/tokens\"]",
+        ),
+        ("paste", "[features]\ntokens = []"),
+    ] {
+        fs::create_dir_all(root.join(name).join("src")).expect("crate src");
+        fs::write(root.join(name).join("src/lib.rs"), "").expect("crate lib");
+        fs::write(
+            root.join(name).join("Cargo.toml"),
+            format!(
+                "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n{deps}\n"
+            ),
+        )
+        .expect("manifest");
+    }
+    let out = cargo_anoint_cmd()
+        .current_dir(root)
+        .args(["--workspace", "--offline", "--json"])
+        .output()
+        .expect("scan");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    let matches: Vec<_> = report["workspace_suggestions"]
+        .as_array()
+        .expect("workspace findings")
+        .iter()
+        .filter(|finding| finding["current"] == "paste")
+        .collect();
+    assert_eq!(matches.len(), 1);
+    let finding = matches[0];
+    assert_eq!(finding["consumers"], serde_json::json!(["a", "b"]));
+    let owners = finding["owners"].as_array().expect("owners");
+    assert_eq!(owners.len(), 1);
+    assert_eq!(owners[0]["owner"], "helper@0.1.0");
+    assert_eq!(owners[0]["dependency"], "paste@0.1.0");
+    assert_eq!(owners[0]["role"], "normal");
+    assert_eq!(
+        owners[0]["feature_forwarding"],
+        serde_json::json!(["macros/tokens"])
+    );
+    for package in report["packages"].as_array().expect("packages") {
+        assert!(
+            !package["dependency_suggestions"]
+                .as_array()
+                .expect("findings")
+                .iter()
+                .any(|finding| finding["current"] == "paste")
+        );
+    }
+}
